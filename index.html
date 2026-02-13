@@ -1,0 +1,1016 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NEON MAZE</title>
+    <style>
+        :root {
+            /* Futuristic Palette */
+            --bg-color: #050510;
+            --panel-bg: rgba(20, 20, 40, 0.6);
+            
+            /* Increased sizes for PC visibility */
+            --cell-size: 48px;
+            --gap-size: 14px;
+            
+            /* High Contrast Board */
+            --board-bg: #0b0b14; 
+            --cell-bg: #1f2a48;  
+            --cell-border: #2a3b66;
+            
+            --wall-base: #222;
+            --wall-slot-hint: rgba(255, 255, 255, 0.03); 
+            --text-color: #eaeaea;
+            
+            /* Neon Player Colors */
+            --p1-color: #ff0055; 
+            --p2-color: #00ccff; 
+            --p3-color: #00ff99; 
+            --p4-color: #ffcc00; 
+
+            --preview-wall-color: rgba(255, 255, 255, 0.5);
+        }
+
+        body {
+            font-family: "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg-color);
+            background-image: radial-gradient(circle at 50% 50%, #1a1a2e 0%, #050510 100%);
+            color: var(--text-color);
+            margin: 0;
+            padding: 20px;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        /* Layout Container for PC adaptation */
+        .game-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 30px;
+            max-width: 1200px;
+            width: 100%;
+        }
+
+        /* Desktop Layout: Side-by-Side */
+        @media (min-width: 900px) {
+            .game-container {
+                flex-direction: row;
+                align-items: flex-start;
+                justify-content: center;
+            }
+            
+            .sidebar {
+                width: 300px;
+                display: flex;
+                flex-direction: column;
+                justify-content: center;
+                height: auto;
+                position: sticky;
+                top: 20px;
+            }
+
+            .board-wrapper {
+                order: -1; /* Board on the left */
+            }
+        }
+
+        .sidebar {
+            text-align: center;
+        }
+
+        h1 { 
+            margin: 0 0 20px 0; 
+            font-size: 2.5rem; 
+            text-transform: uppercase;
+            letter-spacing: 4px;
+            text-shadow: 0 0 15px rgba(0, 204, 255, 0.3);
+            background: linear-gradient(90deg, #ff0055, #00ccff);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            line-height: 1.2;
+        }
+
+        /* Overlay Styles */
+        #menu-overlay, #rules-overlay {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(5, 5, 16, 0.95);
+            backdrop-filter: blur(8px);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+            transition: opacity 0.3s;
+        }
+
+        #rules-overlay {
+            z-index: 200;
+        }
+
+        .hidden { display: none !important; opacity: 0; pointer-events: none; }
+
+        .menu-title {
+            font-size: 4rem; 
+            margin-bottom: 40px; 
+            color: #fff;
+            text-shadow: 0 0 30px #00ccff;
+            letter-spacing: 8px;
+            font-weight: 800;
+        }
+
+        .menu-btn {
+            background: transparent;
+            color: #00ccff;
+            border: 2px solid #00ccff;
+            padding: 15px 30px;
+            margin: 10px;
+            font-size: 1.1rem;
+            border-radius: 4px;
+            cursor: pointer;
+            width: 300px;
+            transition: all 0.2s;
+            box-shadow: 0 0 10px rgba(0, 204, 255, 0.1);
+            font-weight: bold;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        .menu-btn:hover { 
+            background: #00ccff; 
+            color: #050510; 
+            box-shadow: 0 0 25px #00ccff;
+            transform: scale(1.02); 
+        }
+
+        .rules-content {
+            background: rgba(20, 20, 40, 0.95);
+            border: 1px solid #00ccff;
+            padding: 40px;
+            border-radius: 12px;
+            max-width: 600px;
+            width: 90%;
+            box-shadow: 0 0 50px rgba(0, 204, 255, 0.15);
+            line-height: 1.8;
+            font-size: 1.05rem;
+        }
+        .rules-content h2 { color: #00ccff; margin-top: 0; border-bottom: 1px solid #333; padding-bottom: 15px; }
+
+        .controls {
+            margin-top: 20px;
+            background: var(--panel-bg);
+            padding: 15px 20px;
+            border-radius: 12px;
+            text-align: center;
+            border: 1px solid #333;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        button.game-btn {
+            padding: 12px 20px;
+            cursor: pointer;
+            border: 1px solid #444;
+            border-radius: 6px;
+            background: rgba(255,255,255,0.05);
+            color: #ccc;
+            font-weight: bold;
+            font-size: 0.9rem;
+            transition: all 0.2s;
+            width: 100%;
+        }
+        button.game-btn:hover { background: #333; border-color: #888; color: #fff; }
+        button.game-btn.reset-btn { border-color: #ff0055; color: #ff0055; }
+        button.game-btn.reset-btn:hover { background: #ff0055; color: white; }
+
+        .status-panel {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            margin-bottom: 20px;
+            width: 100%;
+        }
+
+        .player-info {
+            padding: 12px 20px;
+            border-radius: 8px;
+            border: 1px solid rgba(255,255,255,0.1);
+            background: rgba(0,0,0,0.3);
+            font-size: 1rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .player-info.active {
+            border-color: currentColor;
+            background: rgba(255,255,255,0.08);
+            color: #fff !important;
+            box-shadow: 0 0 20px rgba(0,0,0,0.5);
+            font-weight: bold;
+            transform: scale(1.02);
+        }
+
+        /* The Game Board */
+        #game-board {
+            display: grid;
+            background-color: var(--board-bg);
+            padding: var(--gap-size);
+            border-radius: 12px;
+            user-select: none;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.6);
+            border: 2px solid #333;
+        }
+
+        .cell {
+            width: var(--cell-size);
+            height: var(--cell-size);
+            background-color: var(--cell-bg);
+            border: 1px solid var(--cell-border);
+            border-radius: 6px;
+            position: relative;
+            cursor: pointer;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            transition: all 0.2s;
+            box-shadow: inset 0 0 10px rgba(0,0,0,0.2);
+        }
+
+        .cell:hover {
+            background-color: #2a3855;
+        }
+
+        .cell.highlight {
+            background-color: rgba(0, 255, 153, 0.15);
+            border-color: #00ff99;
+            box-shadow: 0 0 10px rgba(0, 255, 153, 0.1);
+        }
+        .cell.highlight::after {
+            content: '';
+            width: 10px; height: 10px;
+            background: #00ff99;
+            border-radius: 50%;
+            opacity: 0.8;
+            box-shadow: 0 0 5px #00ff99;
+        }
+
+        /* Pawns */
+        .pawn {
+            width: 65%;
+            height: 65%;
+            border-radius: 50%;
+            box-shadow: 0 0 15px currentColor;
+            border: 2px solid rgba(255,255,255,0.9);
+            z-index: 10;
+            transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        /* Walls */
+        .wall-h, .wall-v {
+            background-color: var(--wall-slot-hint); 
+            transition: all 0.15s;
+        }
+
+        .wall-h { width: 100%; height: var(--gap-size); cursor: pointer; border-radius: 2px; }
+        .wall-v { width: var(--gap-size); height: 100%; cursor: pointer; border-radius: 2px; }
+        
+        .wall-h:hover:not(.wall-placed), .wall-v:hover:not(.wall-placed) {
+            background-color: rgba(255,255,255,0.1);
+        }
+
+        .grid-corner { 
+            width: var(--gap-size); 
+            height: var(--gap-size); 
+            background-color: var(--wall-slot-hint); 
+            border-radius: 50%; 
+            opacity: 0.3; 
+            transition: all 0.2s;
+        }
+        
+        .grid-corner.wall-connected {
+            opacity: 1;
+            border-radius: 2px;
+            z-index: 6;
+        }
+
+        /* Placed Walls - Neon Style */
+        .wall-placed {
+            z-index: 5;
+            border-radius: 4px;
+            box-shadow: 0 0 12px currentColor, inset 0 0 5px rgba(255,255,255,0.5);
+            opacity: 1 !important;
+        }
+
+        /* Wall Preview */
+        .wall-preview {
+            background-color: var(--preview-wall-color) !important;
+            box-shadow: 0 0 8px rgba(255,255,255,0.3);
+            opacity: 1 !important; 
+            border-radius: 2px !important; 
+        }
+
+        /* Message Box */
+        #message {
+            margin-bottom: 20px;
+            font-weight: bold;
+            min-height: 1.5em;
+            color: #00ccff;
+            text-shadow: 0 0 8px rgba(0, 204, 255, 0.6);
+            font-size: 1.3rem;
+            text-align: center;
+        }
+
+    </style>
+</head>
+<body>
+
+    <!-- Rules Overlay -->
+    <div id="rules-overlay" class="hidden">
+        <div class="rules-content">
+            <h2>ゲームのルール</h2>
+            <ul>
+                <li><strong><ruby>目的<rt>もくてき</rt></ruby>:</strong> <ruby>向<rt>む</rt></ruby>かい<ruby>側<rt>がわ</rt></ruby>（ゴール）に <ruby>自分<rt>じぶん</rt></ruby>のコマが つけば <ruby>勝<rt>か</rt></ruby>ちです。</li>
+                <li><strong><ruby>行動<rt>こうどう</rt></ruby>:</strong> <ruby>自分<rt>じぶん</rt></ruby>の<ruby>番<rt>ばん</rt></ruby>に「コマを1マス<ruby>動<rt>うご</rt></ruby>かす」か「<ruby>壁<rt>かべ</rt></ruby>を1<ruby>枚<rt>まい</rt></ruby><ruby>置<rt>お</rt></ruby>く」ことができます。</li>
+                <li><strong><ruby>壁<rt>かべ</rt></ruby>の<ruby>決<rt>き</rt></ruby>まり:</strong> 
+                    <ul>
+                        <li><ruby>壁<rt>かべ</rt></ruby>は2マス<ruby>分<rt>ぶん</rt></ruby>の<ruby>長<rt>なが</rt></ruby>さがあり、<ruby>通<rt>とお</rt></ruby>れなくします。</li>
+                        <li><ruby>相手<rt>あいて</rt></ruby>をゴールできないように <ruby>閉<rt>と</rt></ruby>じ<ruby>込<rt>こ</rt></ruby>めてはいけません。</li>
+                        <li><ruby>使<rt>つか</rt></ruby>える<ruby>壁<rt>かべ</rt></ruby>は<ruby>決<rt>き</rt></ruby>まっています（2<ruby>人<rt>にん</rt></ruby>:10<ruby>枚<rt>まい</rt></ruby>、4<ruby>人<rt>にん</rt></ruby>:5<ruby>枚<rt>まい</rt></ruby>）。</li>
+                    </ul>
+                </li>
+                <li><strong>ジャンプ:</strong> <ruby>相手<rt>あいて</rt></ruby>のコマが<ruby>隣<rt>となり</rt></ruby>にいて、<ruby>壁<rt>かべ</rt></ruby>がないときは <ruby>飛<rt>と</rt></ruby>び<ruby>越<rt>こ</rt></ruby>えることができます。</li>
+
+                <li style="margin-top: 15px;"><strong>あそびかた（モード）:</strong>
+                    <ul>
+                        <li><strong>PvP (2 Players):</strong> <ruby>友達<rt>ともだち</rt></ruby>と 2<ruby>人<rt>にん</rt></ruby>で <ruby>対戦<rt>たいせん</rt></ruby>します。</li>
+                        <li><strong>vs CPU:</strong> コンピュータと <ruby>勝負<rt>しょうぶ</rt></ruby>します。</li>
+                        <li><strong>Battle Royal:</strong> <ruby>自分<rt>じぶん</rt></ruby> <ruby>以外<rt>いがい</rt></ruby>は <ruby>全員<rt>ぜんいん</rt></ruby>コンピュータです。</li>
+                        <li><strong>PvP (4 Players):</strong> <ruby>友達<rt>ともだち</rt></ruby>と 4<ruby>人<rt>にん</rt></ruby>で <ruby>対戦<rt>たいせん</rt></ruby>します。</li>
+                    </ul>
+                </li>
+            </ul>
+            <div style="text-align: center; margin-top: 20px;">
+                <button class="menu-btn" style="width: 150px; padding: 10px;" onclick="hideRules()"><ruby>閉<rt>と</rt></ruby>じる</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Menu Screen -->
+    <div id="menu-overlay">
+        <div class="menu-title">NEON MAZE</div>
+        <button class="menu-btn" onclick="startGame('pvp', 2)">PvP (2 Players)</button>
+        <button class="menu-btn" onclick="startGame('cpu', 2)">vs CPU (1 Player)</button>
+        <button class="menu-btn" onclick="startGame('cpu-4p', 4)">Battle Royal (4P)</button>
+        <button class="menu-btn" onclick="startGame('pvp', 4)">PvP (4 Players)</button>
+        <button class="menu-btn" style="border-color: #888; color: #aaa; margin-top: 20px;" onclick="showRules()">ルール説明</button>
+    </div>
+
+    <div class="game-container">
+        
+        <div class="sidebar">
+            <h1>NEON MAZE</h1>
+            
+            <div id="message"></div>
+
+            <div class="status-panel" id="status-panel">
+                <!-- Generated by JS -->
+            </div>
+
+            <div class="controls">
+                <button class="game-btn" onclick="showMenu()">メニュー</button>
+                <button class="game-btn" onclick="showRules()">ルール</button>
+                <button class="game-btn reset-btn" onclick="initGame(currentState.mode, currentState.totalPlayers)">リセット</button>
+            </div>
+        </div>
+
+        <div class="board-wrapper">
+            <div id="game-board">
+                <!-- Generated by JS -->
+            </div>
+        </div>
+        
+    </div>
+
+<script>
+/**
+ * Game Configuration & State
+ */
+const BOARD_SIZE = 9; 
+
+let currentState = {
+    mode: 'pvp', 
+    totalPlayers: 2,
+    currentPlayerIndex: 0,
+    players: [], 
+    wallsH: [],  
+    wallsV: [],  
+    winner: null,
+    isCpuThinking: false
+};
+
+// Colors mapping for logic (CSS variables)
+const P_CSS_VARS = ['var(--p1-color)', 'var(--p2-color)', 'var(--p3-color)', 'var(--p4-color)'];
+let P_NAMES = ['RED (YOU)', 'BLUE (CPU)', 'GREEN', 'YELLOW'];
+
+/**
+ * Menu & Rules Logic
+ */
+function showMenu() {
+    document.getElementById('menu-overlay').classList.remove('hidden');
+}
+
+function showRules() {
+    document.getElementById('rules-overlay').classList.remove('hidden');
+}
+
+function hideRules() {
+    document.getElementById('rules-overlay').classList.add('hidden');
+}
+
+function startGame(mode, numPlayers) {
+    document.getElementById('menu-overlay').classList.add('hidden');
+    initGame(mode, numPlayers);
+}
+
+/**
+ * Initialize Game
+ */
+function initGame(mode, numPlayers) {
+    currentState.mode = mode;
+    currentState.totalPlayers = numPlayers;
+    currentState.currentPlayerIndex = 0;
+    currentState.winner = null;
+    currentState.isCpuThinking = false;
+    
+    // Reset Walls to NULL (Empty)
+    currentState.wallsH = Array(8).fill(null).map(() => Array(9).fill(null)); 
+    currentState.wallsV = Array(9).fill(null).map(() => Array(8).fill(null)); 
+    
+    const initialWalls = numPlayers === 2 ? 10 : 5;
+    
+    currentState.players = [
+        { id: 0, x: 4, y: 8, walls: initialWalls, goalType: 'row', goalTarget: 0, colorVar: P_CSS_VARS[0], isCpu: false }
+    ];
+
+    if (numPlayers === 2) {
+        const isCpu = (mode === 'cpu');
+        currentState.players.push(
+            { id: 1, x: 4, y: 0, walls: initialWalls, goalType: 'row', goalTarget: 8, colorVar: P_CSS_VARS[1], isCpu: isCpu }
+        );
+        P_NAMES = ['RED (YOU)', isCpu ? 'BLUE (CPU)' : 'BLUE (2P)'];
+    } else {
+        const isCpu = (mode === 'cpu-4p');
+        currentState.players.push(
+            { id: 1, x: 4, y: 0, walls: initialWalls, goalType: 'row', goalTarget: 8, colorVar: P_CSS_VARS[1], isCpu: isCpu },
+            { id: 2, x: 0, y: 4, walls: initialWalls, goalType: 'col', goalTarget: 8, colorVar: P_CSS_VARS[2], isCpu: isCpu },
+            { id: 3, x: 8, y: 4, walls: initialWalls, goalType: 'col', goalTarget: 0, colorVar: P_CSS_VARS[3], isCpu: isCpu }
+        );
+        if (isCpu) {
+            P_NAMES = ['RED (YOU)', 'BLUE (CPU)', 'GREEN (CPU)', 'YELLOW (CPU)'];
+        } else {
+            P_NAMES = ['RED (BTM)', 'BLUE (TOP)', 'GREEN (LFT)', 'YELLO (RGT)'];
+        }
+    }
+
+    renderBoard();
+    updateStatus();
+    showMessage(`${P_NAMES[0]} TURN`);
+}
+
+/**
+ * Render the Board
+ */
+function renderBoard() {
+    const board = document.getElementById('game-board');
+    board.innerHTML = '';
+    
+    let colTemplate = '';
+    for(let i=0; i<BOARD_SIZE; i++) {
+        colTemplate += 'var(--cell-size) ';
+        if(i < BOARD_SIZE-1) colTemplate += 'var(--gap-size) ';
+    }
+    board.style.gridTemplateColumns = colTemplate;
+
+    for (let r = 0; r < BOARD_SIZE * 2 - 1; r++) {
+        for (let c = 0; c < BOARD_SIZE * 2 - 1; c++) {
+            const isRowGap = (r % 2 !== 0);
+            const isColGap = (c % 2 !== 0);
+            const logicalR = Math.floor(r / 2);
+            const logicalC = Math.floor(c / 2);
+            const div = document.createElement('div');
+            
+            if (!isRowGap && !isColGap) {
+                // CELL
+                div.className = 'cell';
+                div.id = `cell-${logicalC}-${logicalR}`;
+                div.onclick = () => handleCellClick(logicalC, logicalR);
+
+                // Draw Player
+                currentState.players.forEach(p => {
+                    if (p.x === logicalC && p.y === logicalR) {
+                        const pawn = document.createElement('div');
+                        pawn.className = 'pawn';
+                        pawn.style.backgroundColor = p.colorVar;
+                        // Add glow to pawn
+                        pawn.style.boxShadow = `0 0 10px ${p.colorVar}`;
+                        div.appendChild(pawn);
+                    }
+                });
+                
+                // Highlight Moves
+                if (!currentState.winner && !currentState.isCpuThinking) {
+                    const currentPlayer = currentState.players[currentState.currentPlayerIndex];
+                    if (!currentPlayer.isCpu) {
+                        const moves = getValidMoves(currentPlayer);
+                        if (moves.some(m => m.x === logicalC && m.y === logicalR)) {
+                            div.classList.add('highlight');
+                        }
+                    }
+                }
+
+            } else if (isRowGap && !isColGap) {
+                // H-WALL SLOT
+                const gapRow = Math.floor(r / 2);
+                div.className = 'wall-h';
+                div.id = `wh-${logicalC}-${gapRow}`;
+                
+                // Check current slot
+                let wallObj = null;
+                if (logicalC < BOARD_SIZE && currentState.wallsH[gapRow][logicalC]) {
+                    wallObj = currentState.wallsH[gapRow][logicalC];
+                } else if (logicalC > 0 && currentState.wallsH[gapRow][logicalC - 1]) {
+                    wallObj = currentState.wallsH[gapRow][logicalC - 1];
+                }
+
+                if (wallObj) {
+                    div.classList.add('wall-placed');
+                    div.style.backgroundColor = P_CSS_VARS[wallObj.owner];
+                    div.style.color = P_CSS_VARS[wallObj.owner]; 
+                }
+                
+                div.onmouseenter = () => highlightWall('h', logicalC, gapRow, true);
+                div.onmouseleave = () => highlightWall('h', logicalC, gapRow, false);
+                div.onclick = () => handleWallClick('h', logicalC, gapRow);
+
+            } else if (!isRowGap && isColGap) {
+                // V-WALL SLOT
+                const gapCol = Math.floor(c / 2);
+                div.className = 'wall-v';
+                div.id = `wv-${gapCol}-${logicalR}`;
+
+                let wallObj = null;
+                if (logicalR < BOARD_SIZE && currentState.wallsV[logicalR][gapCol]) {
+                    wallObj = currentState.wallsV[logicalR][gapCol];
+                } else if (logicalR > 0 && currentState.wallsV[logicalR - 1][gapCol]) {
+                    wallObj = currentState.wallsV[logicalR - 1][gapCol];
+                }
+
+                if (wallObj) {
+                    div.classList.add('wall-placed');
+                    div.style.backgroundColor = P_CSS_VARS[wallObj.owner];
+                    div.style.color = P_CSS_VARS[wallObj.owner];
+                }
+
+                div.onmouseenter = () => highlightWall('v', gapCol, logicalR, true);
+                div.onmouseleave = () => highlightWall('v', gapCol, logicalR, false);
+                div.onclick = () => handleWallClick('v', gapCol, logicalR);
+
+            } else {
+                // CORNER
+                const gapRow = Math.floor(r / 2);
+                const gapCol = Math.floor(c / 2);
+                div.className = 'grid-corner';
+                div.id = `cn-${gapCol}-${gapRow}`;
+                
+                // Color corner if part of a wall
+                if (currentState.wallsH[gapRow][gapCol]) {
+                    const owner = currentState.wallsH[gapRow][gapCol].owner;
+                    div.style.backgroundColor = P_CSS_VARS[owner];
+                    div.style.boxShadow = `0 0 8px ${P_CSS_VARS[owner]}`;
+                    div.classList.add('wall-connected'); 
+                }
+                if (currentState.wallsV[gapRow][gapCol]) {
+                    const owner = currentState.wallsV[gapRow][gapCol].owner;
+                    div.style.backgroundColor = P_CSS_VARS[owner];
+                    div.style.boxShadow = `0 0 8px ${P_CSS_VARS[owner]}`;
+                    div.classList.add('wall-connected'); 
+                }
+            }
+
+            board.appendChild(div);
+        }
+    }
+}
+
+/**
+ * Visual Helpers
+ */
+function updateStatus() {
+    const panel = document.getElementById('status-panel');
+    panel.innerHTML = '';
+    
+    currentState.players.forEach((p, idx) => {
+        const div = document.createElement('div');
+        div.className = 'player-info';
+        div.style.color = p.colorVar; 
+        
+        if (idx === currentState.currentPlayerIndex && !currentState.winner) {
+            div.classList.add('active');
+        } else {
+            div.style.opacity = '0.5';
+        }
+        
+        const nameSpan = document.createElement('span');
+        nameSpan.innerText = P_NAMES[idx];
+        
+        const wallsSpan = document.createElement('span');
+        wallsSpan.innerText = `WALLS: ${p.walls}`;
+        wallsSpan.style.fontWeight = 'bold';
+        
+        div.appendChild(nameSpan);
+        div.appendChild(wallsSpan);
+        
+        panel.appendChild(div);
+    });
+}
+
+function showMessage(msg) {
+    document.getElementById('message').innerText = msg;
+}
+
+function highlightWall(type, x, y, isOn) {
+    if (currentState.isCpuThinking || currentState.winner) return;
+    if (type === 'h' && x >= BOARD_SIZE - 1) return;
+    if (type === 'v' && y >= BOARD_SIZE - 1) return;
+
+    const ids = [];
+    if (type === 'h') {
+        ids.push(`wh-${x}-${y}`);       
+        ids.push(`cn-${x}-${y}`);       
+        ids.push(`wh-${x+1}-${y}`);     
+    } else {
+        ids.push(`wv-${x}-${y}`);       
+        ids.push(`cn-${x}-${y}`);       
+        ids.push(`wv-${x}-${y+1}`);     
+    }
+
+    ids.forEach(id => {
+        const el = document.getElementById(id);
+        // Only preview if not placed
+        if (el && !el.classList.contains('wall-placed') && el.style.backgroundColor === '') {
+            if (isOn) el.classList.add('wall-preview');
+            else el.classList.remove('wall-preview');
+        }
+    });
+}
+
+/**
+ * Game Logic
+ */
+function handleCellClick(x, y) {
+    if (currentState.winner || currentState.isCpuThinking) return;
+    const p = currentState.players[currentState.currentPlayerIndex];
+    if (p.isCpu) return;
+
+    tryMove(p, x, y);
+}
+
+function handleWallClick(type, x, y) {
+    if (currentState.winner || currentState.isCpuThinking) return;
+    const p = currentState.players[currentState.currentPlayerIndex];
+    if (p.isCpu) return;
+
+    tryPlaceWall(p, type, x, y);
+}
+
+function tryMove(player, x, y) {
+    const validMoves = getValidMoves(player);
+    if (validMoves.some(m => m.x === x && m.y === y)) {
+        player.x = x;
+        player.y = y;
+        
+        if (checkWin(player)) {
+            endGame(player);
+            return;
+        }
+        nextTurn();
+        return true;
+    }
+    return false;
+}
+
+function tryPlaceWall(player, type, x, y) {
+    if (player.walls <= 0) {
+        if (!player.isCpu) showMessage("NO WALLS LEFT!");
+        return false;
+    }
+    if (type === 'h' && x >= BOARD_SIZE - 1) return false;
+    if (type === 'v' && y >= BOARD_SIZE - 1) return false;
+
+    if (!canPlaceWall(type, x, y)) {
+        if (!player.isCpu) showMessage("INVALID PLACEMENT");
+        return false;
+    }
+
+    const wallData = { owner: player.id };
+
+    if (type === 'h') currentState.wallsH[y][x] = wallData;
+    else currentState.wallsV[y][x] = wallData;
+
+    // Path Check
+    const allValid = currentState.players.every(pl => hasPathToGoal(pl));
+
+    if (!allValid) {
+        if (type === 'h') currentState.wallsH[y][x] = null;
+        else currentState.wallsV[y][x] = null;
+        if (!player.isCpu) showMessage("PATH BLOCKED!");
+        return false;
+    }
+
+    player.walls--;
+    nextTurn();
+    return true;
+}
+
+function nextTurn() {
+    currentState.currentPlayerIndex = (currentState.currentPlayerIndex + 1) % currentState.totalPlayers;
+    const nextPlayer = currentState.players[currentState.currentPlayerIndex];
+    
+    renderBoard();
+    updateStatus();
+
+    if (nextPlayer.isCpu && !currentState.winner) {
+        currentState.isCpuThinking = true;
+        if(!document.getElementById('message').innerText.includes("WIN")) {
+            showMessage(`${P_NAMES[currentState.currentPlayerIndex]} THINKING...`);
+        }
+        setTimeout(cpuTurn, 700);
+    } else {
+        showMessage(`${P_NAMES[currentState.currentPlayerIndex]} TURN`);
+    }
+}
+
+function endGame(winner) {
+    currentState.winner = winner;
+    renderBoard();
+    updateStatus();
+    showMessage(`${P_NAMES[winner.id]} WINS!`);
+}
+
+function checkWin(player) {
+    if (player.goalType === 'row') return player.y === player.goalTarget;
+    if (player.goalType === 'col') return player.x === player.goalTarget;
+    return false;
+}
+
+/**
+ * CPU Logic
+ */
+function cpuTurn() {
+    if (currentState.winner) return;
+    const cpu = currentState.players[currentState.currentPlayerIndex];
+    
+    const myPath = getShortestPath(cpu);
+    const myDist = myPath.length;
+    
+    let threat = null;
+    let minOppDist = Infinity;
+    
+    currentState.players.forEach(p => {
+        if (p.id !== cpu.id) {
+            const path = getShortestPath(p);
+            if (path.length > 0 && path.length < minOppDist) {
+                minOppDist = path.length;
+                threat = { player: p, path: path };
+            }
+        }
+    });
+
+    let bestAction = null;
+    let bestScore = -Infinity;
+
+    if (cpu.walls > 0 && threat && threat.path.length < 12) {
+        const checkDepth = Math.min(threat.path.length - 1, 4);
+        
+        for (let i = 0; i < checkDepth; i++) {
+            const curr = threat.path[i];
+            const next = threat.path[i+1];
+            
+            const candidates = [];
+            if (next.y !== curr.y) {
+                const r = Math.min(curr.y, next.y);
+                candidates.push({t:'h', x: curr.x, y: r});
+                candidates.push({t:'h', x: curr.x-1, y: r});
+            } else {
+                const c = Math.min(curr.x, next.x);
+                candidates.push({t:'v', x: c, y: curr.y});
+                candidates.push({t:'v', x: c, y: curr.y-1});
+            }
+
+            for (let w of candidates) {
+                if (canPlaceWall(w.t, w.x, w.y)) {
+                    // Simulate with object
+                    const simWall = { owner: cpu.id };
+                    if(w.t==='h') currentState.wallsH[w.y][w.x] = simWall;
+                    else currentState.wallsV[w.y][w.x] = simWall;
+
+                    const safe = currentState.players.every(pl => hasPathToGoal(pl));
+                    if (safe) {
+                        const newThreatPath = getShortestPath(threat.player);
+                        const newMyPath = getShortestPath(cpu);
+                        
+                        const threatDelta = newThreatPath.length - threat.path.length;
+                        const myDelta = newMyPath.length - myDist;
+                        const urgency = (12 - threat.path.length) * 0.5;
+                        const score = (threatDelta * 1.5) - myDelta + urgency;
+                        const randomFactor = Math.random() * 0.5;
+                        
+                        if (score + randomFactor > bestScore && score > 0) {
+                            bestScore = score + randomFactor;
+                            bestAction = { type: 'wall', ...w };
+                        }
+                    }
+
+                    // Revert to null
+                    if(w.t==='h') currentState.wallsH[w.y][w.x] = null;
+                    else currentState.wallsV[w.y][w.x] = null;
+                }
+            }
+        }
+    }
+
+    const moveThreshold = 2.0;
+    if (!bestAction || bestScore < moveThreshold) {
+        const validMoves = getValidMoves(cpu);
+        let bestMove = null;
+        let minMoveDist = Infinity;
+
+        validMoves.sort(() => Math.random() - 0.5);
+
+        for (let m of validMoves) {
+            const oldX = cpu.x; const oldY = cpu.y;
+            cpu.x = m.x; cpu.y = m.y;
+            
+            const p = getShortestPath(cpu);
+            const d = p.length;
+            
+            cpu.x = oldX; cpu.y = oldY;
+
+            if (d < minMoveDist) {
+                minMoveDist = d;
+                bestMove = m;
+            }
+        }
+
+        if (bestMove) {
+            bestAction = { type: 'move', x: bestMove.x, y: bestMove.y };
+        } else if (validMoves.length > 0) {
+            bestAction = { type: 'move', x: validMoves[0].x, y: validMoves[0].y };
+        }
+    }
+
+    if (bestAction) {
+        if (bestAction.type === 'wall') {
+            tryPlaceWall(cpu, bestAction.t, bestAction.x, bestAction.y);
+        } else {
+            tryMove(cpu, bestAction.x, bestAction.y);
+        }
+    } else {
+        nextTurn();
+    }
+    
+    currentState.isCpuThinking = false;
+}
+
+/**
+ * Helpers 
+ */
+function canPlaceWall(type, x, y) {
+    if (type === 'h') {
+        if (x < 0 || x >= BOARD_SIZE - 1 || y < 0 || y >= BOARD_SIZE - 1) return false;
+        // Check if occupied (not null)
+        if (currentState.wallsH[y][x]) return false;
+        if (x > 0 && currentState.wallsH[y][x-1]) return false;
+        if (x < BOARD_SIZE - 2 && currentState.wallsH[y][x+1]) return false;
+        if (currentState.wallsV[y][x]) return false;
+    } else {
+        if (x < 0 || x >= BOARD_SIZE - 1 || y < 0 || y >= BOARD_SIZE - 1) return false;
+        if (currentState.wallsV[y][x]) return false;
+        if (y > 0 && currentState.wallsV[y-1][x]) return false;
+        if (y < BOARD_SIZE - 2 && currentState.wallsV[y+1][x]) return false;
+        if (currentState.wallsH[y][x]) return false;
+    }
+    return true;
+}
+
+function getValidMoves(player) {
+    const moves = [];
+    const dirs = [{dx:0, dy:-1}, {dx:0, dy:1}, {dx:-1, dy:0}, {dx:1, dy:0}];
+
+    dirs.forEach(d => {
+        const tx = player.x + d.dx;
+        const ty = player.y + d.dy;
+
+        if (isValidPos(tx, ty)) {
+            if (!isWallBlocking(player.x, player.y, tx, ty)) {
+                const other = currentState.players.find(op => op.x === tx && op.y === ty);
+                if (other) {
+                    const jumpX = tx + d.dx;
+                    const jumpY = ty + d.dy;
+                    let canJumpStraight = false;
+                    
+                    if (isValidPos(jumpX, jumpY)) {
+                         if (!isWallBlocking(tx, ty, jumpX, jumpY)) {
+                             if (!currentState.players.some(op2 => op2.x === jumpX && op2.y === jumpY)) {
+                                 moves.push({x: jumpX, y: jumpY});
+                                 canJumpStraight = true;
+                             }
+                         }
+                    }
+                    
+                    if (!canJumpStraight) {
+                        const diags = (d.dx === 0) ? [{dx: -1, dy: 0}, {dx: 1, dy: 0}] : [{dx: 0, dy: -1}, {dx: 0, dy: 1}];
+                        diags.forEach(diag => {
+                            const dX = tx + diag.dx;
+                            const dY = ty + diag.dy;
+                            if (isValidPos(dX, dY)) {
+                                if (!isWallBlocking(tx, ty, dX, dY) && !currentState.players.some(p => p.x === dX && p.y === dY)) {
+                                    moves.push({x: dX, y: dY});
+                                }
+                            }
+                        });
+                    }
+                } else {
+                    moves.push({x: tx, y: ty});
+                }
+            }
+        }
+    });
+    return moves;
+}
+
+function isValidPos(x, y) {
+    return x >= 0 && x < BOARD_SIZE && y >= 0 && y < BOARD_SIZE;
+}
+
+function isWallBlocking(x1, y1, x2, y2) {
+    if (x1 === x2) {
+        const r = Math.min(y1, y2);
+        if (r < 0 || r >= 8) return false;
+        if (currentState.wallsH[r][x1]) return true;
+        if (x1 > 0 && currentState.wallsH[r][x1-1]) return true;
+    } else {
+        const c = Math.min(x1, x2);
+        const r = y1;
+        if (c < 0 || c >= 8) return false;
+        if (currentState.wallsV[r][c]) return true;
+        if (r > 0 && currentState.wallsV[r-1][c]) return true;
+    }
+    return false;
+}
+
+function hasPathToGoal(player) {
+    return getShortestPath(player).length > 0;
+}
+
+function getShortestPath(player) {
+    const queue = [[{x: player.x, y: player.y}]];
+    const visited = new Set();
+    visited.add(`${player.x},${player.y}`);
+
+    while(queue.length > 0) {
+        const path = queue.shift();
+        const cur = path[path.length - 1];
+        
+        if (player.goalType === 'row' && cur.y === player.goalTarget) return path;
+        if (player.goalType === 'col' && cur.x === player.goalTarget) return path;
+
+        const dirs = [{x:0, y:-1}, {x:0, y:1}, {x:-1, y:0}, {x:1, y:0}];
+        
+        for (let d of dirs) {
+            const nx = cur.x + d.x;
+            const ny = cur.y + d.y;
+            
+            if (isValidPos(nx, ny) && !isWallBlocking(cur.x, cur.y, nx, ny)) {
+                const key = `${nx},${ny}`;
+                if (!visited.has(key)) {
+                    visited.add(key);
+                    const newPath = [...path, {x: nx, y: ny}];
+                    queue.push(newPath);
+                }
+            }
+        }
+    }
+    return [];
+}
+
+showMenu();
+
+</script>
+</body>
+</html>
